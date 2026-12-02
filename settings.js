@@ -25,11 +25,11 @@ global.yuzukiJadibts = true
 
 //*─ׄ─ׅ─ׄ─⭒─ׄ─ׅ─ׄ─⭒─ׄ─ׅ─ׄ─⭒─ׄ─ׅ─ׄ─⭒─ׄ─ׅ─ׄ─⭒─ׄ─ׅ─ׄ─*
 
-global.botname = " ۫  🌸੭  ׅ  𝐘𝐮𝐳𝐮𝐤𝐢𝐁𝐨𝐭 - 𝐀𝐈 ׁ ♡ ⸼"
-global.textbot = "₊˚ʏᴜsᴜᴋɪ, mᥲძᥱ ᥕі𝗍һ ᑲᥡ sһᥲძ᥆ᥕ.᥊ᥡz˙ꨂﾟ"
-global.dev = " ׅ   ⿆  𝃤𝃤𓂂 ɪ'ᴍ sʜᴀᴅᴏᴡ's xʏᴢ 彡★"
-global.author = "© mᥲძᥱ ᥕі𝗍һ ᑲᥡ shadow.xz"
-global.etiqueta = "✫ shadow.xyz ٩(◕‿◕｡)۶"
+global.botname = "CHECHE BOT"
+global.textbot = "CHECHE BOT"
+global.dev = "BY TILIN"
+global.author = "BY TILIN"
+global.etiqueta = "CHECHE BOT"
 global.currency = "¥enes"
 global.banner = "https://raw.githubusercontent.com/AkiraDevX/uploads/main/uploads/1767704977299_946356.jpeg"
 global.icono = "https://raw.githubusercontent.com/AkiraDevX/uploads/main/uploads/1767705260761_580241.jpeg"
