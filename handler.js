@@ -141,9 +141,10 @@ const groupMetadata = m.isGroup ? { ...(conn.chats[m.chat]?.metadata || await th
 const participants = ((m.isGroup ? groupMetadata.participants : []) || []).map(participant => ({ id: participant.jid, jid: participant.jid, lid: participant.lid, admin: participant.admin }))
 const userGroup = (m.isGroup ? participants.find((u) => conn.decodeJid(u.jid) === m.sender) : {}) || {}
 const botGroup = (m.isGroup ? participants.find((u) => conn.decodeJid(u.jid) == this.user.jid) : {}) || {}
-const isRAdmin = userGroup?.admin == "superadmin" || false
-const isAdmin = isRAdmin || userGroup?.admin == "admin" || false
-const isBotAdmin = botGroup?.admin || false
+const isRAdmin = userGroup?.admin === "superadmin"
+const isAdmin = isRAdmin || userGroup?.admin === "admin"
+const isSuperAdmin = isRAdmin
+const isBotAdmin = botGroup?.admin === "admin" || botGroup?.admin === "superadmin"
 
 const ___dirname = path.join(path.dirname(fileURLToPath(import.meta.url)), "./plugins")
 for (const name in global.plugins) {
@@ -354,7 +355,7 @@ group: `『✦』El comando *${comando}* solo puede ser usado en grupos.`,
 admin: `『✦』El comando *${comando}* solo puede ser usado por los administradores del grupo.`,
 botAdmin: `『✦』Para ejecutar el comando *${comando}* debo ser administrador del grupo.`
 }[type]
-if (msg) return conn.reply(m.chat, msg, m, rcanal).then(_ => m.react('✖️'))
+if (msg) return conn.reply(m.chat, msg, m,).then(_ => m.react('✖️'))
 }
 let file = global.__filename(import.meta.url, true)
 watchFile(file, async () => {
