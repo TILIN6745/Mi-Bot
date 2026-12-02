@@ -20,11 +20,14 @@ import { Boom } from '@hapi/boom'
 import { makeWASocket, protoType, serialize } from './lib/simple.js'
 import { Low, JSONFile } from 'lowdb'
 import store from './lib/store.js'
-const { proto } = (await import('@whiskeysockets/baileys')).default
+const _bImport = await import('@whiskeysockets/baileys')
+const _bDefault = _bImport.default || {}
+// Mezclar: named exports + .default (cubre wileys y baileys oficial)
+const _b = { ..._bDefault, ..._bImport }
+const { proto, DisconnectReason, useMultiFileAuthState, MessageRetryMap, fetchLatestBaileysVersion, fetchLatestWaWebVersion, makeCacheableSignalKeyStore, jidNormalizedUser, Browsers } = _b
 import pkg from 'google-libphonenumber'
 const { PhoneNumberUtil } = pkg
 const phoneUtil = PhoneNumberUtil.getInstance()
-const { DisconnectReason, useMultiFileAuthState, MessageRetryMap, fetchLatestBaileysVersion, makeCacheableSignalKeyStore, jidNormalizedUser } = await import('@whiskeysockets/baileys')
 import readline, { createInterface } from 'readline'
 import NodeCache from 'node-cache'
 const { CONNECTING } = ws
@@ -32,12 +35,12 @@ const { chain } = lodash
 const PORT = process.env.PORT || process.env.SERVER_PORT || 3000
 
 let { say } = cfonts
-console.log(chalk.magentaBright('\n🌸 Iniciando...'))
-say('Yuzuki - bot', {
-align: 'center',           
-gradient: ['red', 'blue'] 
+console.log(chalk.magentaBright('\n Iniciando...'))
+say('CHECHE BOT', {
+align: 'center',
+gradient: ['red', 'blue']
 })
-say('Made With Shadow.xyz', {
+say('ECHO POR TILIN', {
 font: 'console',
 align: 'center',
 gradient: ['blue', 'magenta']
@@ -83,11 +86,37 @@ global.db.chain = chain(global.db.data)
 }
 loadDatabase()
 
-const { state, saveState, saveCreds } = await useMultiFileAuthState(global.sessions)
+const { state, saveCreds } = await useMultiFileAuthState(global.sessions)
+
+// Limpiar creds.me si no está registrado (evita que Baileys intente login en vez de pairing)
+if (!state.creds.registered && state.creds.me) {
+delete state.creds.me
+await saveCreds()
+}
+
 const msgRetryCounterMap = new Map()
 const msgRetryCounterCache = new NodeCache({ stdTTL: 0, checkperiod: 0 })
 const userDevicesCache = new NodeCache({ stdTTL: 0, checkperiod: 0 })
-const { version } = await fetchLatestBaileysVersion()
+// fetchLatestBaileysVersion en wileys devuelve la versión npm (0.7.8), NO la de WA — causa 405
+// Usar fetchLatestWaWebVersion que obtiene la versión real, con fallback hardcoded
+let version
+try {
+if (typeof fetchLatestWaWebVersion === 'function') {
+const waVer = await fetchLatestWaWebVersion()
+version = waVer.version
+} else {
+const bVer = await fetchLatestBaileysVersion()
+version = bVer.version
+}
+} catch {
+version = [2, 3000, 1043857760]
+}
+// Si la versión parece ser del paquete npm (primer elemento < 2), usar la hardcoded
+if (!version || version[0] < 2) {
+console.log(chalk.yellow(`[ ⚠ ] Versión WA inválida (${version}), usando fallback`))
+version = [2, 3000, 1043857760]
+}
+console.log(chalk.cyan(`[ DEBUG ] WA version: ${JSON.stringify(version)}`))
 let phoneNumber = global.botNumber
 const methodCodeQR = process.argv.includes("qr")
 const methodCode = !!phoneNumber || process.argv.includes("code")
@@ -109,11 +138,33 @@ console.log(chalk.bold.redBright(`No se permiten numeros que no sean 1 o 2, tamp
 }} while (opcion !== '1' && opcion !== '2' || fs.existsSync(`./${sessions}/creds.json`))
 }
 console.info = () => {}
+
+// Preparar número ANTES de crear el socket (para que connection.update ya tenga addNumber)
+let addNumber = null
+let codigoPedido = false
+if (!fs.existsSync(`./${sessions}/creds.json`)) {
+if (opcion === '2' || methodCode) {
+opcion = '2'
+if (!state.creds.registered) {
+if (!!phoneNumber) {
+addNumber = phoneNumber.replace(/[^0-9]/g, '')
+} else {
+do {
+phoneNumber = await question(chalk.bgBlack(chalk.bold.greenBright(`[ ✿ ]  Por favor, Ingrese el número de WhatsApp.\n${chalk.bold.magentaBright('---> ')}`)))
+phoneNumber = phoneNumber.replace(/\D/g, '')
+if (!phoneNumber.startsWith('+')) {
+phoneNumber = `+${phoneNumber}`
+}} while (!await isValidPhoneNumber(phoneNumber))
+rl.close()
+addNumber = phoneNumber.replace(/\D/g, '')
+}
+}}}
+
 const connectionOptions = {
 logger: pino({ level: 'silent' }),
 printQRInTerminal: opcion == '1' ? true : methodCodeQR ? true : false,
 mobile: MethodMobile,
-browser: ["MacOs", "Safari"],
+browser: Browsers?.macOS ? Browsers.macOS('Chrome') : ['Mac OS', 'Chrome', '14.4.1'],
 auth: {
 creds: state.creds,
 keys: makeCacheableSignalKeyStore(state.keys, Pino({ level: "fatal" }).child({ level: "fatal" })),
@@ -137,31 +188,12 @@ version: version,
 keepAliveIntervalMs: 55000,
 maxIdleTimeMs: 60000,
 }
+console.log(chalk.cyan(`[ DEBUG ] browser: ${JSON.stringify(connectionOptions.browser)}`))
+console.log(chalk.cyan(`[ DEBUG ] creds.registered: ${state.creds.registered}, creds.me: ${!!state.creds.me}, addNumber: ${addNumber}`))
 global.conn = makeWASocket(connectionOptions)
 conn.ev.on("creds.update", saveCreds)
-
-if (!fs.existsSync(`./${sessions}/creds.json`)) {
-if (opcion === '2' || methodCode) {
-opcion = '2'
-if (!conn.authState.creds.registered) {
-let addNumber
-if (!!phoneNumber) {
-addNumber = phoneNumber.replace(/[^0-9]/g, '')
-} else {
-do {
-phoneNumber = await question(chalk.bgBlack(chalk.bold.greenBright(`[ ✿ ]  Por favor, Ingrese el número de WhatsApp.\n${chalk.bold.magentaBright('---> ')}`)))
-phoneNumber = phoneNumber.replace(/\D/g, '')
-if (!phoneNumber.startsWith('+')) {
-phoneNumber = `+${phoneNumber}`
-}} while (!await isValidPhoneNumber(phoneNumber))
-rl.close()
-addNumber = phoneNumber.replace(/\D/g, '')
-setTimeout(async () => {
-let codeBot = await conn.requestPairingCode(addNumber)
-codeBot = codeBot.match(/.{1,4}/g)?.join("-") || codeBot
-console.log(chalk.bold.white(chalk.bgMagenta(`[ ✿ ]  Código:`)), chalk.bold.white(chalk.white(codeBot)))
-}, 3000)
-}}}}
+// Registrar connection.update INMEDIATAMENTE para capturar el primer qr/close
+conn.ev.on("connection.update", connectionUpdate)
 conn.isInit = false
 conn.well = false
 conn.logger.info(`[ ✿ ]  H E C H O\n`)
@@ -174,33 +206,62 @@ tmp.forEach((filename) => cp.spawn('find', [filename, '-amin', '3', '-type', 'f'
 }}, 30 * 1000)
 }
 
+// connectionUpdate — pairing code en evento qr + reconexión inteligente
 async function connectionUpdate(update) {
-const { connection, lastDisconnect, isNewLogin } = update
+const { connection, lastDisconnect, isNewLogin, qr } = update
 global.stopped = connection
 if (isNewLogin) conn.isInit = true
-const code = lastDisconnect?.error?.output?.statusCode || lastDisconnect?.error?.output?.payload?.statusCode
-if (code && code !== DisconnectReason.loggedOut && conn?.ws.socket == null) {
-await global.reloadHandler(true).catch(console.error)
-global.timestamp.connect = new Date()
-}
 if (global.db.data == null) loadDatabase()
-if (update.qr != 0 && update.qr != undefined || methodCodeQR) {
-if (opcion == '1' || methodCodeQR) {
+
+console.log(chalk.gray(`[ DEBUG ] connection.update → connection: ${connection}, qr: ${!!qr}, addNumber: ${!!addNumber}, registered: ${state.creds.registered}, codigoPedido: ${codigoPedido}`))
+
+// --- Pairing code: pedir cuando Baileys emite qr (igual que el bot que funciona) ---
+if (qr && addNumber && !state.creds.registered) {
+if (!codigoPedido) {
+codigoPedido = true
+try {
+let codeBot = await conn.requestPairingCode(addNumber)
+codeBot = codeBot?.match(/.{1,4}/g)?.join("-") || codeBot
+console.log(chalk.bold.white(chalk.bgMagenta(`[ ✿ ]  Código:`)), chalk.bold.white(chalk.white(codeBot)))
+} catch (err) {
+console.log(chalk.red(`[ ✿ ]  Error al pedir código: ${err.message}`))
+codigoPedido = false
+}
+}
+}
+
+// --- QR en terminal ---
+if (qr && (opcion == '1' || methodCodeQR)) {
 console.log(chalk.green.bold(`[ ✿ ]  Escanea este código QR`))
-}}
+}
+
 if (connection === "open") {
 const userJid = jidNormalizedUser(conn.user.id)
 const userName = conn.user.name || conn.user.verifiedName || "Desconocido"
 await joinChannels(conn)
 console.log(chalk.green.bold(`[ ✿ ]  Conectado a: ${userName}`))
 }
-let reason = new Boom(lastDisconnect?.error)?.output?.statusCode
 if (connection === "close") {
-if ([401, 440, 428, 405].includes(reason)) {
-console.log(chalk.red(`→ (${code}) › Cierra la session Principal.`))
+const reason = new Boom(lastDisconnect?.error)?.output?.statusCode
+// 401/440 = sesión expirada — NO reconectar
+if ([401, 440].includes(reason)) {
+console.log(chalk.red(`→ (${reason}) › Sesión inválida. Borra la carpeta ${global.sessions} y escanea de nuevo.`))
+return
 }
-console.log(chalk.yellow("→ Reconectando el Bot Principal..."))
+if (reason === DisconnectReason.loggedOut) {
+console.log(chalk.red(`→ Sesión cerrada (loggedOut). Borra ${global.sessions} y vuelve a vincular.`))
+return
+}
+// Durante pairing (no registrado), reconectar rápido con el mismo código
+if (addNumber && !state.creds.registered) {
+console.log(chalk.yellow(`→ (${reason}) Esperando código; reconectando con el mismo código...`))
+setTimeout(() => global.reloadHandler(true).catch(console.error), 1000)
+return
+}
+// Cualquier otra razón — reconectar
+console.log(chalk.yellow(`→ Reconectando el Bot Principal... (razón: ${reason})`))
 await global.reloadHandler(true).catch(console.error)
+global.timestamp.connect = new Date()
 }}
 process.on('uncaughtException', console.error)
 let isInit = true
@@ -218,6 +279,11 @@ try {
 global.conn.ws.close()
 } catch { }
 conn.ev.removeAllListeners()
+// Limpiar creds.me en cada reconexión durante pairing (como el bot que funciona)
+if (addNumber && !state.creds.registered && state.creds.me) {
+delete state.creds.me
+await saveCreds()
+}
 global.conn = makeWASocket(connectionOptions, { chats: oldChats })
 isInit = true
 }
@@ -339,7 +405,7 @@ unlinkSync(filePath)})
 console.log(chalk.gray(`→ Archivos de la carpeta TMP eliminados`))
 } catch {
 console.log(chalk.gray(`→ Los archivos de la carpeta TMP no se pudieron eliminar`))
-}}, 30 * 1000) 
+}}, 30 * 1000)
 _quickTest().catch(console.error)
 async function isValidPhoneNumber(number) {
 try {
@@ -360,3 +426,4 @@ for (const value of Object.values(global.ch)) {
 if (typeof value === 'string' && value.endsWith('@newsletter')) {
 await sock.newsletterFollow(value).catch(() => {})
 }}}
+  
