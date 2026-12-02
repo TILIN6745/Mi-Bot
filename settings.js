@@ -43,7 +43,7 @@ global.channel = "https://whatsapp.com/channel/0029VbC34Nt42DchIWA0q11f"
 global.github = "https://github.com/shadox-xyz"
 global.gmail = "shadowcore.xyz@gmail.com"
 global.ch = {
-ch1: "120363422142340004@newsletter"
+ch1: "120363357544459855@newsletter"
 }
 
 //*─ׄ─ׅ─ׄ─⭒─ׄ─ׅ─ׄ─⭒─ׄ─ׅ─ׄ─⭒─ׄ─ׅ─ׄ─⭒─ׄ─ׅ─ׄ─⭒─ׄ─ׅ─ׄ─*
